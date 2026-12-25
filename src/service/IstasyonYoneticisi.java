@@ -15,13 +15,6 @@ import java.util.*;
 public class IstasyonYoneticisi {
     private static IstasyonYoneticisi instance;
 
-    public static synchronized IstasyonYoneticisi getInstance() {
-        if (instance == null) {
-            instance = new IstasyonYoneticisi();
-        }
-        return instance;
-    }
-
     private final String istasyonAdi;
     private final int maksGucKw;
     private int kullanilanGucKw;
@@ -32,22 +25,24 @@ public class IstasyonYoneticisi {
     private Map<String, List<String>> sarjGecmisi;
     private String[] blokAdlari;
     private boolean[][] slotMatrisi;
+    private int sonKullaniciNo;
 
     private IstasyonYoneticisi() {
         this.istasyonAdi = "EVS Sarj Istasyonu";
         this.maksGucKw = 300;
         this.kullanilanGucKw = 0;
-        this.aracDeposu=new VeriDeposu<>();
-        this.kullaniciDeposu=new VeriDeposu<>();
+        this.aracDeposu = new VeriDeposu<>();
+        this.kullaniciDeposu = new VeriDeposu<>();
         this.sarjNoktalari = new HashSet<>();
-        this.plakaHaritasi=new HashMap<>();
-        this.sarjGecmisi=new HashMap<>();
-        blokAdlari = new String[]{"A-Blok (AC)","B-Blok (DC)"};
-        slotMatrisi = new boolean[2][5];
+        this.plakaHaritasi = new HashMap<>();
+        this.sarjGecmisi = new HashMap<>();
+        this.blokAdlari = new String[]{"A-Blok (AC)", "B-Blok (DC)"};
+        this.slotMatrisi = new boolean[2][5];
+        this.sonKullaniciNo = 0;
 
         for (int i = 0; i < slotMatrisi.length; i++) {
-            for(int j = 0; j < slotMatrisi[i].length; j++) {
-                sarjNoktalari.add(new SarjNoktasi((i==0 ? "A" : "B" )+"-"+(j+1)));
+            for (int j = 0; j < slotMatrisi[i].length; j++) {
+                sarjNoktalari.add(new SarjNoktasi((i == 0 ? "A" : "B") + "-" + (j + 1)));
             }
         }
 
@@ -60,8 +55,26 @@ public class IstasyonYoneticisi {
 
         for (Kullanici kullanici : DosyaIslemleri.kullanicilariOku()) {
             kullaniciDeposu.elemanEkle(kullanici);
+            String temizId = kullanici.getKullaniciId().replaceAll("\\D", "");
+            if (!temizId.isEmpty()) {
+                try {
+                    int no = Integer.parseInt(temizId);
+                    if (no > this.sonKullaniciNo) {
+                        this.sonKullaniciNo = no;
+                    }
+                } catch (NumberFormatException ignored) {
+                }
+            }
         }
     }
+
+    public static synchronized IstasyonYoneticisi getInstance() {
+        if (instance == null) {
+            instance = new IstasyonYoneticisi();
+        }
+        return instance;
+    }
+
     public class SarjOturumu {
         private final String faturaNo;
         private final String plaka;
@@ -83,6 +96,12 @@ public class IstasyonYoneticisi {
                     + " | " + harcananKwh + " kWh | " + tutar + " TL (" + istasyonAdi + ")";
         }
     }
+
+    public synchronized String yeniKullaniciIdUret() {
+        sonKullaniciNo++;
+        return String.format("%07d", sonKullaniciNo);
+    }
+
     public String getIstasyonAdi() {
         return istasyonAdi;
     }
@@ -106,6 +125,7 @@ public class IstasyonYoneticisi {
     public Set<SarjNoktasi> getSarjNoktalari() {
         return sarjNoktalari;
     }
+
     public synchronized void verileriKaydet() {
         try {
             DosyaIslemleri.araclariYaz(aracDeposu.tumunuGetir());
@@ -116,6 +136,7 @@ public class IstasyonYoneticisi {
             DosyaIslemleri.logEkle("HATA", "Veri kaydetme basarisiz: " + e.getMessage());
         }
     }
+
     public boolean aracKaydet(Arac arac) {
         if (arac == null) {
             return false;
@@ -171,6 +192,7 @@ public class IstasyonYoneticisi {
         DosyaIslemleri.logEkle("Arac silindi: " + anahtar);
         return true;
     }
+
     public boolean kullaniciKaydet(Kullanici kullanici) {
         if (kullanici == null || kullaniciBul(kullanici.getKullaniciId()) != null) {
             return false;
@@ -192,6 +214,7 @@ public class IstasyonYoneticisi {
         }
         return null;
     }
+
     public SarjNoktasi soketBul(String noktaId) {
         if (noktaId == null) {
             return null;
@@ -212,22 +235,58 @@ public class IstasyonYoneticisi {
             System.out.print(blokAdlari[i] + " : ");
             for (int j = 0; j < slotMatrisi[i].length; j++) {
                 String kod = (i == 0 ? "A" : "B") + "-" + (j + 1);
-                String durum = slotMatrisi[i][j] ? "[DOLU]" : "[BOS ]";
+                SarjNoktasi sn = soketBul(kod);
+                String durum;
+                if (slotMatrisi[i][j] && sn != null && sn.getBagliArac() != null) {
+                    durum = "[DOLU:" + sn.getBagliArac().getPlaka() + "]";
+                } else {
+                    durum = slotMatrisi[i][j] ? "[DOLU]" : "[BOS ]";
+                }
                 System.out.print(kod + " " + durum + "  ");
             }
             System.out.println();
         }
     }
-    public String sarjIslemiYap(String plaka, String kullaniciId, String noktaId, double kwh) throws BakiyeYetersizException {
-        Arac arac = aracBul(plaka);
-        Kullanici kullanici = kullaniciBul(kullaniciId);
-        SarjNoktasi soket = soketBul(noktaId);
 
-        if (arac == null || kullanici == null || soket == null) {
-            throw new SoketUygunDegilException("Arac, kullanici veya sarj noktasi bulunamadi!");
+    public void soketeAracBagla(String plaka, String noktaId) {
+        Arac arac = aracBul(plaka);
+        SarjNoktasi soket = soketBul(noktaId);
+        if (arac == null) {
+            throw new SoketUygunDegilException("Arac bulunamadi: " + plaka);
+        }
+        if (soket == null) {
+            throw new SoketUygunDegilException("Sarj noktasi bulunamadi: " + noktaId);
+        }
+        if (arac.isSarjdaMi()) {
+            throw new SoketUygunDegilException(arac.getPlaka() + " zaten baska bir sokette sarjda!");
+        }
+        int cekilecekKw = noktaId.trim().toUpperCase().startsWith("B") ? 60 : 22;
+        if (!gucAyir(cekilecekKw)) {
+            throw new SoketUygunDegilException("Istasyon trafo kapasitesi yetersiz (" + getKullanilanGucKw() + "/" + maksGucKw + " kW)!");
+        }
+        try {
+            soket.aracBagla(arac);
+            slotDurumuGuncelle(noktaId, true);
+            DosyaIslemleri.logEkle("BILGI", arac.getPlaka() + " -> " + soket.getNoktaId() + " soketine baglandi (" + cekilecekKw + " kW).");
+        } catch (RuntimeException e) {
+            gucSerbestBirak(cekilecekKw);
+            throw e;
+        }
+    }
+
+    public String sarjiBitirVeOde(String noktaId, String kullaniciId, double kwh) throws BakiyeYetersizException {
+        SarjNoktasi soket = soketBul(noktaId);
+        Kullanici kullanici = kullaniciBul(kullaniciId);
+        if (soket == null || !soket.isDoluMu() || soket.getBagliArac() == null) {
+            throw new SoketUygunDegilException("Bu sokette sarjda olan arac yok: " + noktaId);
+        }
+        if (kullanici == null) {
+            throw new SoketUygunDegilException("Kullanici bulunamadi: " + kullaniciId);
         }
 
+        Arac arac = soket.getBagliArac();
         char soketTipi = noktaId.trim().toUpperCase().startsWith("B") ? 'D' : 'A';
+        int cekilenKw = (soketTipi == 'D') ? 60 : 22;
         double tutar = UcretHesaplayici.tutarHesapla(kwh, soketTipi);
 
         try {
@@ -237,80 +296,93 @@ public class IstasyonYoneticisi {
             throw e;
         }
 
-    SarjEdilebilir sarjAraci = arac;
-    Raporlanabilir raporAraci = arac;
+        double ekYuzde = (kwh / arac.getBataryaKapasitesi()) * 100.0;
+        arac.setSarjYuzdesi(Math.min(100.0, arac.getSarjYuzdesi() + ekYuzde));
 
-        soket.aracBagla(arac);
-    slotDurumuGuncelle(noktaId, true);
-        arac.sarjEt();
-    int kalanSure = sarjAraci.kalanSuresiHesapla();
+        SarjEdilebilir sarjAraci = arac;
+        Raporlanabilir raporAraci = arac;
+        int kalanSure = sarjAraci.kalanSuresiHesapla();
         raporAraci.logla();
+
         soket.soketiBosalt();
-    slotDurumuGuncelle(noktaId, false);
+        slotDurumuGuncelle(noktaId, false);
+        gucSerbestBirak(cekilenKw);
 
-    String faturaNo = UcretHesaplayici.yeniFaturaNoUret();
-    byte tarifeKodu = (byte) (soketTipi == 'D' ? 2 : 1);
-    Integer kazanilanPuan = UcretHesaplayici.sadakatPuaniHesapla(tutar, tarifeKodu, (short) 2);
+        String faturaNo = UcretHesaplayici.yeniFaturaNoUret();
+        byte tarifeKodu = (byte) (soketTipi == 'D' ? 2 : 1);
+        Integer puan = UcretHesaplayici.sadakatPuaniHesapla(tutar, tarifeKodu, (short) 2);
 
-    SarjOturumu oturum = new SarjOturumu(faturaNo, arac.getPlaka(), kwh, tutar);
-    String kayitMetni = oturum + " | Puan: +" + kazanilanPuan + " | Tahmini kalan: " + kalanSure + " dk";
+        SarjOturumu oturum = new SarjOturumu(faturaNo, arac.getPlaka(), kwh, tutar);
+        String kayit = oturum + " | Puan: +" + puan + " | Kalan: " + kalanSure + " dk";
+        sarjGecmisi.computeIfAbsent(arac.getPlaka().trim().toUpperCase(), k -> new ArrayList<>()).add(kayit);
 
-    String plakaAnahtar = arac.getPlaka().trim().toUpperCase();
-        sarjGecmisi.computeIfAbsent(plakaAnahtar, k -> new ArrayList<>()).add(kayitMetni);
-
-    verileriKaydet();
-        DosyaIslemleri.logEkle("BILGI", kayitMetni);
-        return kayitMetni;
-}
-
-public void gecmisiGoster() {
-    if (sarjGecmisi.isEmpty()) {
-        System.out.println("Henuz kayitli sarj oturumu yok.");
-        return;
+        verileriKaydet();
+        DosyaIslemleri.logEkle("BILGI", kayit);
+        return kayit;
     }
-    System.out.println("\n=== Sarj Gecmisi (Plaka -> Islemler) ===");
-    for (Map.Entry<String, List<String>> giris : sarjGecmisi.entrySet()) {
-        System.out.println("Plaka: " + giris.getKey());
-        for (String kayit : giris.getValue()) {
-            System.out.println("  - " + kayit);
+
+    public String sarjIslemiYap(String plaka, String kullaniciId, String noktaId, double kwh) throws BakiyeYetersizException {
+        soketeAracBagla(plaka, noktaId);
+        try {
+            return sarjiBitirVeOde(noktaId, kullaniciId, kwh);
+        } catch (BakiyeYetersizException | RuntimeException e) {
+            SarjNoktasi soket = soketBul(noktaId);
+            if (soket != null && soket.isDoluMu()) {
+                soket.soketiBosalt();
+                slotDurumuGuncelle(noktaId, false);
+                gucSerbestBirak(noktaId.trim().toUpperCase().startsWith("B") ? 60 : 22);
+            }
+            throw e;
+        }
+    }
+
+    public void gecmisiGoster() {
+        if (sarjGecmisi.isEmpty()) {
+            System.out.println("Henuz kayitli sarj oturumu yok.");
+            return;
+        }
+        System.out.println("\n=== Sarj Gecmisi (Plaka -> Islemler) ===");
+        for (Map.Entry<String, List<String>> giris : sarjGecmisi.entrySet()) {
+            System.out.println("Plaka: " + giris.getKey());
+            for (String kayit : giris.getValue()) {
+                System.out.println("  - " + kayit);
+            }
+        }
+    }
+
+    public void istasyonDurumunuGoster() {
+        soketHaritasiniGoster();
+        System.out.println("Kayitli Arac: " + aracDeposu.boyut()
+                + " | Kayitli Kullanici: " + kullaniciDeposu.boyut()
+                + " | Toplam Soket: " + sarjNoktalari.size());
+    }
+
+    synchronized boolean gucAyir(int istenenKw) {
+        if (istenenKw <= 0 || kullanilanGucKw + istenenKw > maksGucKw) {
+            return false;
+        }
+        kullanilanGucKw += istenenKw;
+        return true;
+    }
+
+    synchronized void gucSerbestBirak(int kw) {
+        if (kw > 0) {
+            kullanilanGucKw = Math.max(0, kullanilanGucKw - kw);
+        }
+    }
+
+    synchronized void slotDurumuGuncelle(String noktaId, boolean doluMu) {
+        if (noktaId == null || !noktaId.contains("-")) {
+            return;
+        }
+        String[] p = noktaId.trim().toUpperCase().split("-");
+        int blok = p[0].equals("B") ? 1 : 0;
+        try {
+            int soketIndex = Integer.parseInt(p[1]) - 1;
+            if (blok >= 0 && blok < slotMatrisi.length && soketIndex >= 0 && soketIndex < slotMatrisi[blok].length) {
+                slotMatrisi[blok][soketIndex] = doluMu;
+            }
+        } catch (NumberFormatException ignored) {
         }
     }
 }
-
-public void istasyonDurumunuGoster() {
-    soketHaritasiniGoster();
-    System.out.println("Kayitli Arac: " + aracDeposu.boyut()
-            + " | Kayitli Kullanici: " + kullaniciDeposu.boyut()
-            + " | Toplam Soket: " + sarjNoktalari.size());
-}
-
-synchronized boolean gucAyir(int istenenKw) {
-    if (istenenKw <= 0 || kullanilanGucKw + istenenKw > maksGucKw) {
-        return false;
-    }
-    kullanilanGucKw += istenenKw;
-    return true;
-}
-
-synchronized void gucSerbestBirak(int kw) {
-    if (kw > 0) {
-        kullanilanGucKw = Math.max(0, kullanilanGucKw - kw);
-    }
-}
-
-synchronized void slotDurumuGuncelle(String noktaId, boolean doluMu) {
-    if (noktaId == null || !noktaId.contains("-")) {
-        return;
-    }
-    String[] p = noktaId.trim().toUpperCase().split("-");
-    int blok = p[0].equals("B") ? 1 : 0;
-    try {
-        int soketIndex = Integer.parseInt(p[1]) - 1;
-        if (blok >= 0 && blok < slotMatrisi.length && soketIndex >= 0 && soketIndex < slotMatrisi[blok].length) {
-            slotMatrisi[blok][soketIndex] = doluMu;
-        }
-    } catch (NumberFormatException ignored) {
-    }
-}
-}
-
