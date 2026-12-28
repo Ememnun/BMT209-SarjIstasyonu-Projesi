@@ -2,7 +2,11 @@ package service;
 
 import exception.BakiyeYetersizException;
 import exception.SoketUygunDegilException;
-import model.*;
+import model.Arac;
+import model.Kullanici;
+import model.Raporlanabilir;
+import model.SarjEdilebilir;
+import model.SarjNoktasi;
 import util.DosyaIslemleri;
 import util.TarihYardimcisi;
 import util.UcretHesaplayici;
@@ -10,9 +14,21 @@ import util.VeriDeposu;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
+/**
+ * Sarj istasyonundaki tum araclari, kullanicilari, soket matrisini, ortak guc havuzunu
+ * ve kalici dosya senkronizasyonunu tek merkezden yoneten Singleton servis sinifidir.
+ *
+ * @author Yiğit Efe KURAN
+ */
 public class IstasyonYoneticisi {
+
     private static IstasyonYoneticisi instance;
 
     private final String istasyonAdi;
@@ -27,6 +43,9 @@ public class IstasyonYoneticisi {
     private boolean[][] slotMatrisi;
     private int sonKullaniciNo;
 
+    /**
+     * Singleton yapici metodu: soket matrisini kurar ve acilista dosyalardan kayitlari yukler.
+     */
     private IstasyonYoneticisi() {
         this.istasyonAdi = "EVS Sarj Istasyonu";
         this.maksGucKw = 300;
@@ -68,6 +87,11 @@ public class IstasyonYoneticisi {
         }
     }
 
+    /**
+     * Singleton IstasyonYoneticisi ornegine thread-safe erisim saglar.
+     *
+     * @return tekil IstasyonYoneticisi ornegi
+     */
     public static synchronized IstasyonYoneticisi getInstance() {
         if (instance == null) {
             instance = new IstasyonYoneticisi();
@@ -75,6 +99,9 @@ public class IstasyonYoneticisi {
         return instance;
     }
 
+    /**
+     * Tamamlanan bir sarj oturumunun fatura ve ozet bilgilerini temsil eden ic sinif (inner class).
+     */
     public class SarjOturumu {
         private final String faturaNo;
         private final String plaka;
@@ -82,6 +109,14 @@ public class IstasyonYoneticisi {
         private final double tutar;
         private final String zaman;
 
+        /**
+         * Yeni bir sarj oturumu kaydi olusturur.
+         *
+         * @param faturaNo    uretilen fatura numarasi
+         * @param plaka       sarj edilen aracin plakasi
+         * @param harcananKwh yuklenen enerji miktari (kWh)
+         * @param tutar       tahsil edilen tutar (TL)
+         */
         public SarjOturumu(String faturaNo, String plaka, double harcananKwh, double tutar) {
             this.faturaNo = faturaNo;
             this.plaka = plaka;
@@ -97,35 +132,54 @@ public class IstasyonYoneticisi {
         }
     }
 
+    /**
+     * Sirali ve sifir dolgulanan 7 haneli yeni kullanici kimligi (orn. 0000001) uretir.
+     *
+     * @return yeni benzersiz kullanici ID
+     */
     public synchronized String yeniKullaniciIdUret() {
         sonKullaniciNo++;
         return String.format("%07d", sonKullaniciNo);
     }
 
+    /** Istasyon adini dondurur. */
     public String getIstasyonAdi() {
         return istasyonAdi;
     }
 
+    /** Istasyonun maksimum trafo gucunu (kW) dondurur. */
     public int getMaksGucKw() {
         return maksGucKw;
     }
 
+    /** Istasyonda anlik kullanilan toplam gucu (kW) dondurur. */
     public synchronized int getKullanilanGucKw() {
         return kullanilanGucKw;
     }
 
+    /** Arac deposunu dondurur. */
     public VeriDeposu<Arac> getAracDeposu() {
         return aracDeposu;
     }
 
+    /** Kullanici deposunu dondurur. */
     public VeriDeposu<Kullanici> getKullaniciDeposu() {
         return kullaniciDeposu;
     }
 
+    /** Tum sarj noktalarinin bulundugu seti dondurur. */
     public Set<SarjNoktasi> getSarjNoktalari() {
         return sarjNoktalari;
     }
 
+    /** Plaka bazli sarj gecmisi haritasini dondurur. */
+    public Map<String, List<String>> getSarjGecmisi() {
+        return sarjGecmisi;
+    }
+
+    /**
+     * Tum arac, kullanici ve fatura sayaci verilerini kalici dosyalara yazar.
+     */
     public synchronized void verileriKaydet() {
         try {
             DosyaIslemleri.araclariYaz(aracDeposu.tumunuGetir());
@@ -137,6 +191,12 @@ public class IstasyonYoneticisi {
         }
     }
 
+    /**
+     * Yeni araci depoya ve plaka haritasina ekler, dosyalari gunceller.
+     *
+     * @param arac kaydedilecek arac nesnesi
+     * @return kayit basariliysa true, plaka zaten varsa false
+     */
     public boolean aracKaydet(Arac arac) {
         if (arac == null) {
             return false;
@@ -152,6 +212,12 @@ public class IstasyonYoneticisi {
         return true;
     }
 
+    /**
+     * Plakaya gore kayitli araci arar.
+     *
+     * @param plaka aranacak arac plakasi
+     * @return bulunan arac nesnesi veya null
+     */
     public Arac aracBul(String plaka) {
         if (plaka == null) {
             return null;
@@ -159,6 +225,13 @@ public class IstasyonYoneticisi {
         return plakaHaritasi.get(plaka.trim().toUpperCase());
     }
 
+    /**
+     * Mevcut plaka kaydini yeni arac nesnesiyle gunceller (Map.replace ve List.set kullanimi).
+     *
+     * @param plaka    guncellenecek aracin plakasi
+     * @param yeniArac guncel arac nesnesi
+     * @return guncelleme basariliysa true
+     */
     public boolean aracGuncelle(String plaka, Arac yeniArac) {
         if (plaka == null || yeniArac == null) {
             return false;
@@ -178,6 +251,12 @@ public class IstasyonYoneticisi {
         return true;
     }
 
+    /**
+     * Belirtilen plakali araci sistemden siler ve dosyalari gunceller.
+     *
+     * @param plaka silinecek arac plakasi
+     * @return arac bulunup silindiyse true
+     */
     public boolean aracSil(String plaka) {
         if (plaka == null) {
             return false;
@@ -187,12 +266,25 @@ public class IstasyonYoneticisi {
         if (silinen == null) {
             return false;
         }
+        for (SarjNoktasi sn : sarjNoktalari) {
+            if (sn.isDoluMu() && silinen.equals(sn.getBagliArac())) {
+                sn.soketiBosalt();
+                slotDurumuGuncelle(sn.getNoktaId(), false);
+                gucSerbestBirak(sn.getNoktaId().startsWith("B") ? 60 : 22);
+            }
+        }
         aracDeposu.elemanSil(silinen);
         verileriKaydet();
         DosyaIslemleri.logEkle("Arac silindi: " + anahtar);
         return true;
     }
 
+    /**
+     * Yeni kullaniciyi depoya ekler ve dosyaya kaydeder.
+     *
+     * @param kullanici kaydedilecek kullanici nesnesi
+     * @return kayit basariliysa true
+     */
     public boolean kullaniciKaydet(Kullanici kullanici) {
         if (kullanici == null || kullaniciBul(kullanici.getKullaniciId()) != null) {
             return false;
@@ -203,6 +295,12 @@ public class IstasyonYoneticisi {
         return true;
     }
 
+    /**
+     * Kullanici ID'sine gore kayitli kullaniciyi bulur.
+     *
+     * @param kullaniciId aranacak kullanici ID
+     * @return bulunan kullanici veya null
+     */
     public Kullanici kullaniciBul(String kullaniciId) {
         if (kullaniciId == null) {
             return null;
@@ -215,6 +313,29 @@ public class IstasyonYoneticisi {
         return null;
     }
 
+    /**
+     * Belirtilen ID'ye sahip kullaniciyi sistemden siler ve dosyalari gunceller.
+     *
+     * @param kullaniciId silinecek kullanicinin kimlik numarasi
+     * @return kullanici bulunup silindiyse true
+     */
+    public boolean kullaniciSil(String kullaniciId) {
+        Kullanici silinen = kullaniciBul(kullaniciId);
+        if (silinen == null) {
+            return false;
+        }
+        kullaniciDeposu.elemanSil(silinen);
+        verileriKaydet();
+        DosyaIslemleri.logEkle("Kullanici silindi: " + silinen.getKullaniciId() + " (" + silinen.getAdSoyad() + ")");
+        return true;
+    }
+
+    /**
+     * Soket ID'sine gore (orn. A-1, B-3) sarj noktasini bulur.
+     *
+     * @param noktaId soket kimligi
+     * @return bulunan SarjNoktasi veya null
+     */
     public SarjNoktasi soketBul(String noktaId) {
         if (noktaId == null) {
             return null;
@@ -227,6 +348,10 @@ public class IstasyonYoneticisi {
         return null;
     }
 
+    /**
+     * 1 boyutlu blokAdlari ve 2 boyutlu slotMatrisi dizilerini dolasarak
+     * canli soket haritasini konsola yazdirir.
+     */
     public void soketHaritasiniGoster() {
         System.out.println("\n=== " + istasyonAdi + " - Soket Haritasi ===");
         System.out.println("Anlik Guc Kullanimi: " + getKullanilanGucKw() + " / " + maksGucKw + " kW");
@@ -248,6 +373,12 @@ public class IstasyonYoneticisi {
         }
     }
 
+    /**
+     * Secilen araci belirtilen bos sokete baglar ve trafo havuzundan guc ayirir.
+     *
+     * @param plaka   baglanacak arac plakasi
+     * @param noktaId hedef soket kimligi
+     */
     public void soketeAracBagla(String plaka, String noktaId) {
         Arac arac = aracBul(plaka);
         SarjNoktasi soket = soketBul(noktaId);
@@ -259,6 +390,9 @@ public class IstasyonYoneticisi {
         }
         if (arac.isSarjdaMi()) {
             throw new SoketUygunDegilException(arac.getPlaka() + " zaten baska bir sokette sarjda!");
+        }
+        if (arac.getSarjYuzdesi() >= 100.0) {
+            throw new SoketUygunDegilException(arac.getPlaka() + " bataryasi zaten %100 dolu!");
         }
         int cekilecekKw = noktaId.trim().toUpperCase().startsWith("B") ? 60 : 22;
         if (!gucAyir(cekilecekKw)) {
@@ -274,7 +408,32 @@ public class IstasyonYoneticisi {
         }
     }
 
+    /**
+     * Kuponsuz olarak soketteki sarji sonlandirir ve odemeyi tamamlar.
+     *
+     * @param noktaId     dolu soket ID
+     * @param kullaniciId odeme yapacak kullanici ID
+     * @param kwh         yuklenen enerji miktari (kWh)
+     * @return olusturulan fatura ve oturum ozeti
+     * @throws BakiyeYetersizException kullanici bakiyesi yetersizse
+     */
     public String sarjiBitirVeOde(String noktaId, String kullaniciId, double kwh) throws BakiyeYetersizException {
+        return sarjiBitirVeOde(noktaId, kullaniciId, kwh, null);
+    }
+
+    /**
+     * Opsiyonel indirim kuponu uygulayarak soketteki sarji sonlandirir, polimorfik odemeyi alir,
+     * soketi bosaltir ve gecmis/dosya kayitlarini gunceller.
+     *
+     * @param noktaId     dolu soket ID
+     * @param kullaniciId odeme yapacak kullanici ID
+     * @param kwh         yuklenen enerji miktari (kWh)
+     * @param kuponKodu   opsiyonel indirim kuponu kodu (bos/null olabilir)
+     * @return olusturulan fatura ve oturum ozeti
+     * @throws BakiyeYetersizException kullanici bakiyesi yetersizse
+     */
+    public String sarjiBitirVeOde(String noktaId, String kullaniciId, double kwh, String kuponKodu)
+            throws BakiyeYetersizException {
         SarjNoktasi soket = soketBul(noktaId);
         Kullanici kullanici = kullaniciBul(kullaniciId);
         if (soket == null || !soket.isDoluMu() || soket.getBagliArac() == null) {
@@ -287,7 +446,17 @@ public class IstasyonYoneticisi {
         Arac arac = soket.getBagliArac();
         char soketTipi = noktaId.trim().toUpperCase().startsWith("B") ? 'D' : 'A';
         int cekilenKw = (soketTipi == 'D') ? 60 : 22;
-        double tutar = UcretHesaplayici.tutarHesapla(kwh, soketTipi);
+
+        double kuponOrani = UcretHesaplayici.kuponIndirimOraniGetir(kuponKodu);
+        double tutar;
+        if (kuponOrani >= 1.0) {
+            tutar = UcretHesaplayici.tutarHesapla(kwh, 0.0);
+        } else {
+            double standartTutar = UcretHesaplayici.tutarHesapla(kwh, soketTipi);
+            tutar = (kuponOrani > 0.0)
+                    ? Math.round(UcretHesaplayici.indirimUygula(standartTutar, kuponOrani) * 100.0) / 100.0
+                    : standartTutar;
+        }
 
         try {
             kullanici.odemeYap(tutar);
@@ -313,7 +482,10 @@ public class IstasyonYoneticisi {
         Integer puan = UcretHesaplayici.sadakatPuaniHesapla(tutar, tarifeKodu, (short) 2);
 
         SarjOturumu oturum = new SarjOturumu(faturaNo, arac.getPlaka(), kwh, tutar);
-        String kayit = oturum + " | Puan: +" + puan + " | Kalan: " + kalanSure + " dk";
+        String kuponNotu = (kuponOrani > 0.0)
+                ? " | Kupon: " + kuponKodu.trim().toUpperCase() + " (%" + (int) (kuponOrani * 100) + ")"
+                : "";
+        String kayit = oturum + kuponNotu + " | Puan: +" + puan + " | Kalan: " + kalanSure + " dk";
         sarjGecmisi.computeIfAbsent(arac.getPlaka().trim().toUpperCase(), k -> new ArrayList<>()).add(kayit);
 
         verileriKaydet();
@@ -321,10 +493,21 @@ public class IstasyonYoneticisi {
         return kayit;
     }
 
-    public String sarjIslemiYap(String plaka, String kullaniciId, String noktaId, double kwh) throws BakiyeYetersizException {
+    /**
+     * Tek adimda bagla-sarj et-ode islemi gerceklestirir.
+     *
+     * @param plaka       arac plakasi
+     * @param kullaniciId kullanici ID
+     * @param noktaId     soket ID
+     * @param kwh         enerji miktari (kWh)
+     * @return oturum ozeti
+     * @throws BakiyeYetersizException bakiye yetersizse
+     */
+    public String sarjIslemiYap(String plaka, String kullaniciId, String noktaId, double kwh)
+            throws BakiyeYetersizException {
         soketeAracBagla(plaka, noktaId);
         try {
-            return sarjiBitirVeOde(noktaId, kullaniciId, kwh);
+            return sarjiBitirVeOde(noktaId, kullaniciId, kwh, null);
         } catch (BakiyeYetersizException | RuntimeException e) {
             SarjNoktasi soket = soketBul(noktaId);
             if (soket != null && soket.isDoluMu()) {
@@ -336,6 +519,10 @@ public class IstasyonYoneticisi {
         }
     }
 
+    /**
+     * Ic ice koleksiyon (Map<String, List<String>>) uzerinde entrySet() ile dolasarak
+     * plaka bazli sarj gecmisini ekrana yazdirir.
+     */
     public void gecmisiGoster() {
         if (sarjGecmisi.isEmpty()) {
             System.out.println("Henuz kayitli sarj oturumu yok.");
@@ -350,6 +537,9 @@ public class IstasyonYoneticisi {
         }
     }
 
+    /**
+     * Soket haritasini ve istasyon genel ozet sayilarini ekrana yazdirir.
+     */
     public void istasyonDurumunuGoster() {
         soketHaritasiniGoster();
         System.out.println("Kayitli Arac: " + aracDeposu.boyut()
@@ -357,6 +547,12 @@ public class IstasyonYoneticisi {
                 + " | Toplam Soket: " + sarjNoktalari.size());
     }
 
+    /**
+     * Ortak trafo kapasitesinden thread-safe olarak guc ayirir (paket ici erisim: sadece service paketi).
+     *
+     * @param istenenKw ayrilmak istenen guc (kW)
+     * @return yeterli kapasite varsa true, aksi halde false
+     */
     synchronized boolean gucAyir(int istenenKw) {
         if (istenenKw <= 0 || kullanilanGucKw + istenenKw > maksGucKw) {
             return false;
@@ -365,12 +561,23 @@ public class IstasyonYoneticisi {
         return true;
     }
 
+    /**
+     * Kullanilan gucu ortak trafo havuzuna iade eder (paket ici erisim).
+     *
+     * @param kw iade edilecek guc (kW)
+     */
     synchronized void gucSerbestBirak(int kw) {
         if (kw > 0) {
             kullanilanGucKw = Math.max(0, kullanilanGucKw - kw);
         }
     }
 
+    /**
+     * 2 boyutlu slot matrisindeki ilgili soketin doluluk durumunu gunceller (paket ici erisim).
+     *
+     * @param noktaId soket kodu (orn. A-1)
+     * @param doluMu  yeni doluluk durumu
+     */
     synchronized void slotDurumuGuncelle(String noktaId, boolean doluMu) {
         if (noktaId == null || !noktaId.contains("-")) {
             return;
