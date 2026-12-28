@@ -18,6 +18,7 @@ import util.KullaniciAdComparator;
 import util.TarihYardimcisi;
 import util.UcretHesaplayici;
 import util.VeriDeposu;
+import util.PlakaYardimcisi;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -32,8 +33,7 @@ import java.util.Scanner;
 import java.util.stream.Collectors;
 
 /**
- * Akilli Elektrikli Arac Sarj ve Istasyon Yonetim Sistemi'nin baslangic ve
- * konsol menulu kullanici arayuzu sinifidir.
+ * Elektrikli arac sarj istasyonu uygulamasinin giris noktasi ve konsol arayuzu.
  *
  * @author Yiğit Efe KURAN
  */
@@ -64,7 +64,7 @@ public class Main {
         }
 
         if (guiModu) {
-            System.out.println(CYAN + "Grafik arayuz modu secildi (Bir sonraki surumde aktif edilecektir)." + RESET);
+            IstasyonGui.baslat(true);
             return;
         }
 
@@ -72,7 +72,7 @@ public class Main {
     }
 
     /**
-     * 10 secenekli (0-9) ana konsol menu dongusunu baslatir ve yonetir.
+     * Ana konsol menu dongusunu baslatir ve kullanici secimlerini yonetir.
      */
     public static void konsolMenusuBaslat() {
         IstasyonYoneticisi yonetici = IstasyonYoneticisi.getInstance();
@@ -87,7 +87,7 @@ public class Main {
         try {
             do {
                 menuYazdir();
-                secim = tamSayiOku(scanner, "Seciminiz (0-9): ");
+                secim = tamSayiOku(scanner, "Seciminiz (0-10): ");
 
                 switch (secim) {
                     case 1:
@@ -117,12 +117,16 @@ public class Main {
                     case 9:
                         tarifeVeKampanyaMenusu(scanner);
                         break;
+                    case 10:
+                        IstasyonGui.baslat(false);
+                        System.out.println(CYAN + "Grafik arayuz (Swing GUI) penceresi acildi." + RESET);
+                        break;
                     case 0:
                         yonetici.verileriKaydet();
                         System.out.println(YESIL + "Tum veriler kaydedildi. Iyi gunler!" + RESET);
                         break;
                     default:
-                        System.out.println(SARI + "Gecersiz secim! Lutfen 0 ile 9 arasinda bir sayi girin." + RESET);
+                        System.out.println(SARI + "Gecersiz secim! Lutfen 0 ile 10 arasinda bir sayi girin." + RESET);
                 }
 
                 if (secim != 0) {
@@ -146,6 +150,7 @@ public class Main {
         System.out.println("7. Es Zamanli Sarj Simulasyonu (Coklu Arac Testi)");
         System.out.println("8. Plaka & Gecmis Yonetimi (Ara / Guncelle / Sil / Gecmis)");
         System.out.println("9. Tarife & Kampanya Hesaplayici (Gece Indirimi / Kuponlar)");
+        System.out.println(CYAN + "10. Grafik Arayuzu Ac (Swing GUI)" + RESET);
         System.out.println(KIRMIZI + "0. Kaydet ve Cikis" + RESET);
         System.out.println(MAVI + "------------------------------------------" + RESET);
     }
@@ -311,7 +316,7 @@ public class Main {
         }
     }
 
-    /** Araclari farkli Comparator olcutleriyle artan/azalan siralar ve Stream API analizi yapar. */
+    /** Araclari sarj veya kapasiteye gore siralar ve filo ozetini gosterir. */
     private static void aracListeleVeSiralaMenusu(Scanner scanner, IstasyonYoneticisi yonetici) {
         List<Arac> araclar = yonetici.getAracDeposu().tumunuGetir();
         if (araclar.isEmpty()) {
@@ -370,7 +375,7 @@ public class Main {
         }
     }
 
-    /** Kullanicilari Comparable veya Comparator ile siralar, wildcard metotlariyla raporlar. */
+    /** Kullanicilari bakiye veya ada gore siralayip toplam bakiyeyi raporlar. */
     private static void kullaniciListeleVeSiralaMenusu(Scanner scanner, IstasyonYoneticisi yonetici) {
         List<Kullanici> liste = yonetici.getKullaniciDeposu().tumunuGetir();
         if (liste.isEmpty()) {
@@ -554,7 +559,7 @@ public class Main {
         }
     }
 
-    /** 3 arac thread'i ve 1 izleyici thread'i es zamanli calistirip join() ile bekler. */
+    /** Uc arac ve bir izleyici thread ile es zamanli sarj simulasyonunu calistirir. */
     private static void esZamanliSimulasyonMenusu(IstasyonYoneticisi yonetici) {
         System.out.println(CYAN + "\n=== Es Zamanli Sarj Simulasyonu (3x120 kW / 300 kW Istasyon Kapasitesi) ===" + RESET);
         List<Arac> hedefler = new ArrayList<>(yonetici.getAracDeposu().tumunuGetir());
@@ -614,9 +619,10 @@ public class Main {
                     continue;
                 }
                 bulundu = true;
-                String ilKodu = a.getPlaka().length() >= 2 ? a.getPlaka().substring(0, 2) : "??";
+                String ilKodu = PlakaYardimcisi.ilKoduBul(a.getPlaka());
+                String ilAdi = PlakaYardimcisi.ilAdiBul(a.getPlaka());
                 int ilkBosluk = a.getPlaka().indexOf(' ');
-                System.out.println(YESIL + "Bulundu -> " + a + " | Il Kodu: " + ilKodu
+                System.out.println(YESIL + "Bulundu -> " + a + " | Il: " + ilKodu + " - " + ilAdi
                         + (ilkBosluk > 0 ? " | Standart Format" : "") + RESET);
             }
             if (!bulundu) {
