@@ -4,8 +4,8 @@ import model.Arac;
 import util.DosyaIslemleri;
 
 /**
- * Bir elektrikli aracin arka planda ortak trafo kapasitesini (300 kW)
- * synchronized kontrolle paylasarak adim adim sarj olmasini simule eden Runnable sinifidir.
+ * Bir elektrikli aracin ortak trafo kapasitesini paylasarak adim adim
+ * sarj olmasini simule eden gorev sinifi.
  *
  * @author Yiğit Efe KURAN
  */
@@ -32,13 +32,13 @@ public class SarjSimulasyonu implements Runnable {
     }
 
     /**
-     * Ortak guc havuzundan synchronized olarak guc alir, Thread.sleep ile sarj adimlarini
-     * yurutur ve islem sonunda finally bloguyla gucu mutlaka serbest birakir.
+     * Trafo havuzundan guc ayirir, sarj adimlarini calistirir ve islem bitince gucu iade eder.
      */
     @Override
     public void run() {
         IstasyonYoneticisi yonetici = IstasyonYoneticisi.getInstance();
         boolean gucAlindi = false;
+        boolean soketSimulasyonda = false;
         int deneme = 0;
 
         try {
@@ -55,7 +55,10 @@ public class SarjSimulasyonu implements Runnable {
             }
 
             gucAlindi = true;
-            yonetici.slotDurumuGuncelle(noktaId, true);
+            if (yonetici.soketBul(noktaId) == null || !yonetici.soketBul(noktaId).isDoluMu()) {
+                yonetici.slotDurumuGuncelle(noktaId, true);
+                soketSimulasyonda = true;
+            }
             arac.baslatSarj();
             DosyaIslemleri.logEkle("BILGI", "Simulasyon basladi: " + arac.getPlaka() + " (" + noktaId + ", " + cekilenGucKw + " kW)");
 
@@ -81,7 +84,9 @@ public class SarjSimulasyonu implements Runnable {
             DosyaIslemleri.logEkle("UYARI", arac.getPlaka() + " sarj thread'i kesintiye ugradi.");
         } finally {
             if (gucAlindi) {
-                yonetici.slotDurumuGuncelle(noktaId, false);
+                if (soketSimulasyonda) {
+                    yonetici.slotDurumuGuncelle(noktaId, false);
+                }
                 yonetici.gucSerbestBirak(cekilenGucKw);
                 System.out.println("[" + arac.getPlaka() + "] " + cekilenGucKw + " kW iade edildi. Kalan kullanim: "
                         + yonetici.getKullanilanGucKw() + "/" + yonetici.getMaksGucKw() + " kW");

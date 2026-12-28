@@ -6,9 +6,8 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Sistem genelindeki tarih ve saat bicimlendirme, gece tarifesi kontrolu,
- * kampanya gecerliligi ve gun ekleme/cikarma hesaplamalarini yuruten
- * yardimci (utility) siniftir.
+ * Tarih ve saat bicimlendirme, gece tarifesi ve kampanya tarihi
+ * kontrollerini yapan yardimci sinif.
  *
  * @author Yiğit Efe KURAN
  */
@@ -23,7 +22,6 @@ public final class TarihYardimcisi {
     /** Log ve ekran ciktilari icin standart tarih-saat formati. */
     public static final DateTimeFormatter TARIH_SAAT_FORMATI = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
-    /** Utility sinifindan nesne uretilmesini engellemek icin private yapici. */
     private TarihYardimcisi() {
     }
 
