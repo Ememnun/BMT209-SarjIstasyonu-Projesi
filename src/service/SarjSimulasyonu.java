@@ -38,6 +38,7 @@ public class SarjSimulasyonu implements Runnable {
     public void run() {
         IstasyonYoneticisi yonetici = IstasyonYoneticisi.getInstance();
         boolean gucAlindi = false;
+        boolean soketSimulasyonda = false;
         int deneme = 0;
 
         try {
@@ -54,7 +55,10 @@ public class SarjSimulasyonu implements Runnable {
             }
 
             gucAlindi = true;
-            yonetici.slotDurumuGuncelle(noktaId, true);
+            if (yonetici.soketBul(noktaId) == null || !yonetici.soketBul(noktaId).isDoluMu()) {
+                yonetici.slotDurumuGuncelle(noktaId, true);
+                soketSimulasyonda = true;
+            }
             arac.baslatSarj();
             DosyaIslemleri.logEkle("BILGI", "Simulasyon basladi: " + arac.getPlaka() + " (" + noktaId + ", " + cekilenGucKw + " kW)");
 
@@ -80,7 +84,9 @@ public class SarjSimulasyonu implements Runnable {
             DosyaIslemleri.logEkle("UYARI", arac.getPlaka() + " sarj thread'i kesintiye ugradi.");
         } finally {
             if (gucAlindi) {
-                yonetici.slotDurumuGuncelle(noktaId, false);
+                if (soketSimulasyonda) {
+                    yonetici.slotDurumuGuncelle(noktaId, false);
+                }
                 yonetici.gucSerbestBirak(cekilenGucKw);
                 System.out.println("[" + arac.getPlaka() + "] " + cekilenGucKw + " kW iade edildi. Kalan kullanim: "
                         + yonetici.getKullanilanGucKw() + "/" + yonetici.getMaksGucKw() + " kW");

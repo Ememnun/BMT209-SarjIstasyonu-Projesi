@@ -275,7 +275,7 @@ public class IstasyonGui extends JFrame {
 
         ekleBtn.addActionListener(e -> {
             try {
-                String plaka = plakaAlani.getText().trim().toUpperCase().replace("  ", " ");
+                String plaka = plakaAlani.getText().trim().toUpperCase().replaceAll("\\s+", " ");
                 double kap = Double.parseDouble(kapasiteAlani.getText().trim().replace(',', '.'));
                 double yuzde = Double.parseDouble(yuzdeAlani.getText().trim().replace(',', '.'));
                 Arac yeni;

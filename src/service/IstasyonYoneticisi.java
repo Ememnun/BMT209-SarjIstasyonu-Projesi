@@ -61,7 +61,7 @@ public class IstasyonYoneticisi {
 
         for (int i = 0; i < slotMatrisi.length; i++) {
             for (int j = 0; j < slotMatrisi[i].length; j++) {
-                sarjNoktalari.add(new SarjNoktasi((i == 0 ? "A" : "B") + "-" + (j + 1)));
+                sarjNoktalari.add(new SarjNoktasi((i == 0 ? "A" : "B") + "-" + (j + 1), i==0?22.0:60.0));
             }
         }
 
@@ -240,6 +240,10 @@ public class IstasyonYoneticisi {
         if (!plakaHaritasi.containsKey(anahtar)) {
             return false;
         }
+        Arac mevcut = plakaHaritasi.get(anahtar);
+        if (mevcut.isSarjdaMi()) {
+            throw new SoketUygunDegilException("Sarjda olan arac guncellenemez; once sarji bitirin!");
+        }
         Arac eskiArac = plakaHaritasi.replace(anahtar, yeniArac);
         List<Arac> liste = aracDeposu.tumunuGetir();
         int index = liste.indexOf(eskiArac);
@@ -270,7 +274,7 @@ public class IstasyonYoneticisi {
             if (sn.isDoluMu() && silinen.equals(sn.getBagliArac())) {
                 sn.soketiBosalt();
                 slotDurumuGuncelle(sn.getNoktaId(), false);
-                gucSerbestBirak(sn.getNoktaId().startsWith("B") ? 60 : 22);
+                gucSerbestBirak((int) sn.getMaksimumGucKw());
             }
         }
         aracDeposu.elemanSil(silinen);
@@ -393,7 +397,7 @@ public class IstasyonYoneticisi {
         if (arac.getSarjYuzdesi() >= 100.0) {
             throw new SoketUygunDegilException(arac.getPlaka() + " bataryasi zaten %100 dolu!");
         }
-        int cekilecekKw = noktaId.trim().toUpperCase().startsWith("B") ? 60 : 22;
+        int cekilecekKw = (int)soket.getMaksimumGucKw();
         if (!gucAyir(cekilecekKw)) {
             throw new SoketUygunDegilException("Istasyon trafo kapasitesi yetersiz (" + getKullanilanGucKw() + "/" + maksGucKw + " kW)!");
         }
@@ -442,8 +446,12 @@ public class IstasyonYoneticisi {
         }
 
         Arac arac = soket.getBagliArac();
+        double bosKapasite = arac.getBataryaKapasitesi() * (100.0 - arac.getSarjYuzdesi()) / 100.0;
+        if (kwh <= 0 || kwh > bosKapasite + 0.01) {
+            throw new IllegalArgumentException(String.format("Yuklenecek enerji 0 ile %.1f kWh arasinda olmalidir!", bosKapasite));
+        }
         char soketTipi = noktaId.trim().toUpperCase().startsWith("B") ? 'D' : 'A';
-        int cekilenKw = (soketTipi == 'D') ? 60 : 22;
+        int cekilenKw = (int) soket.getMaksimumGucKw();
 
         double kuponOrani = UcretHesaplayici.kuponIndirimOraniGetir(kuponKodu);
         double tutar;
@@ -456,12 +464,14 @@ public class IstasyonYoneticisi {
                     : standartTutar;
         }
 
+        double oncekiBakiye = kullanici.getBakiye();
         try {
             kullanici.odemeYap(tutar);
         } catch (BakiyeYetersizException e) {
             DosyaIslemleri.logEkle("HATA", "Yetersiz bakiye (" + kullaniciId + "): " + e.getMessage());
             throw e;
         }
+        double tahsilEdilen = Math.round((oncekiBakiye - kullanici.getBakiye()) * 100.0) / 100.0;
 
         double ekYuzde = (kwh / arac.getBataryaKapasitesi()) * 100.0;
         arac.setSarjYuzdesi(Math.min(100.0, arac.getSarjYuzdesi() + ekYuzde));
@@ -477,9 +487,9 @@ public class IstasyonYoneticisi {
 
         String faturaNo = UcretHesaplayici.yeniFaturaNoUret();
         byte tarifeKodu = (byte) (soketTipi == 'D' ? 2 : 1);
-        Integer puan = UcretHesaplayici.sadakatPuaniHesapla(tutar, tarifeKodu, (short) 2);
+        Integer puan = UcretHesaplayici.sadakatPuaniHesapla(tahsilEdilen, tarifeKodu, (short) 2);
 
-        SarjOturumu oturum = new SarjOturumu(faturaNo, arac.getPlaka(), kwh, tutar);
+        SarjOturumu oturum = new SarjOturumu(faturaNo, arac.getPlaka(), kwh, tahsilEdilen);
         String kuponNotu = (kuponOrani > 0.0)
                 ? " | Kupon: " + kuponKodu.trim().toUpperCase() + " (%" + (int) (kuponOrani * 100) + ")"
                 : "";
@@ -511,7 +521,7 @@ public class IstasyonYoneticisi {
             if (soket != null && soket.isDoluMu()) {
                 soket.soketiBosalt();
                 slotDurumuGuncelle(noktaId, false);
-                gucSerbestBirak(noktaId.trim().toUpperCase().startsWith("B") ? 60 : 22);
+                gucSerbestBirak((int) soket.getMaksimumGucKw());
             }
             throw e;
         }

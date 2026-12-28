@@ -169,7 +169,7 @@ public class Main {
         }
 
         System.out.print("Plaka (orn. 38 KAY 38 | Iptal icin 0): ");
-        String hamPlaka = scanner.nextLine().trim().toUpperCase().replace("  ", " ");
+        String hamPlaka = scanner.nextLine().trim().toUpperCase().replaceAll("\\s+", " ");
         if (hamPlaka.equals("0")) {
             System.out.println(SARI + "Islem iptal edildi." + RESET);
             return;
@@ -325,7 +325,7 @@ public class Main {
         }
         System.out.println("\n1: Sarj Yuzdesine Gore Sirala");
         System.out.println("2: Batarya Kapasitesine Gore Sirala");
-        System.out.println("3: %50 Alti Acil Sarj Gerekenler & Filo Ortalamasi");
+        System.out.println("3: %30 Alti Acil Sarj Gerekenler & Filo Ortalamasi");
         System.out.println("0: Ana Menuye Don");
         int secim = tamSayiOku(scanner, "Seciminiz (0-3): ");
         if (secim == 0) {
@@ -361,7 +361,7 @@ public class Main {
             }
         } else if (secim == 3) {
             List<Arac> acilAraclar = araclar.stream()
-                    .filter(a -> a.getSarjYuzdesi() < 50.0)
+                    .filter(a -> a.getSarjYuzdesi() < 30.0)
                     .collect(Collectors.toList());
             double ortalamaSarj = araclar.stream()
                     .mapToDouble(Arac::getSarjYuzdesi)
