@@ -679,14 +679,39 @@ public class Main {
                     + (gecerli ? YESIL + "GECERLI" : KIRMIZI + "SURESI DOLDU") + RESET);
         }
 
-        double kwh = ondalikliSayiOku(scanner, "\nTahmini enerji (kWh, 0: Ana Menuye Don): ");
-        if (kwh == 0) {
+        double kwh;
+        int alt = tamSayiOku(scanner, "\n1: Tahmini Ucret Hesapla | 2: Yeni Kupon Tanimla | 0: Ana Menuye Don -> ");
+        if (alt == 0) {
             return;
         }
-        System.out.println("AC Standart Tutar : " + UcretHesaplayici.tutarHesapla(kwh, 'A') + " TL");
-        System.out.println("DC Hizli Tutar    : " + UcretHesaplayici.tutarHesapla(kwh, 'D') + " TL");
-        System.out.println("DC Gece Tarifesi  : " + UcretHesaplayici.tutarHesapla(kwh, 'D', true) + " TL");
-        System.out.println("Ucretsiz Kupon (0): " + UcretHesaplayici.tutarHesapla(kwh, 0.0) + " TL");
+        if (alt == 1) {
+            kwh = ondalikliSayiOku(scanner, "Tahmini enerji (kWh, 0: Iptal): ");
+            if (kwh == 0) {
+                return;
+            }
+            System.out.println("AC Standart Tutar : " + UcretHesaplayici.tutarHesapla(kwh, 'A') + " TL");
+            System.out.println("DC Hizli Tutar    : " + UcretHesaplayici.tutarHesapla(kwh, 'D') + " TL");
+            System.out.println("DC Gece Tarifesi  : " + UcretHesaplayici.tutarHesapla(kwh, 'D', true) + " TL");
+            System.out.println("Ucretsiz Kupon (0): " + UcretHesaplayici.tutarHesapla(kwh, 0.0) + " TL");
+        } else if (alt == 2) {
+            System.out.print("Yeni Kupon Kodu (orn. BAHAR20 | 0: Iptal): ");
+            String kod = scanner.nextLine().trim().toUpperCase();
+            if (kod.equals("0")) {
+                return;
+            }
+            double yuzde = ondalikliSayiOku(scanner, "Indirim Yuzdesi (1-100, orn. 20): ");
+            int gun = tamSayiOku(scanner, "Gecerlilik Suresi (Gun, orn. 10): ");
+            try {
+                UcretHesaplayici.kuponTanimla(kod, yuzde / 100.0, gun);
+                DosyaIslemleri.logEkle("BILGI", "Yeni kupon tanimlandi: " + kod + " (%" + (int) yuzde + ", " + gun + " gun)");
+                System.out.println(YESIL + "Kupon basariyla tanimlandi: " + kod + " (%" + (int) yuzde
+                        + " indirim, Son Tarih: " + TarihYardimcisi.tarihHesapla(LocalDate.now(), gun) + ")" + RESET);
+            } catch (IllegalArgumentException e) {
+                System.out.println(KIRMIZI + "Kupon Hatasi: " + e.getMessage() + RESET);
+            }
+        } else {
+            System.out.println(SARI + "Gecersiz secim." + RESET);
+        }
     }
 
     /** Kullanici ekran ciktisini okuyabilsin diye Enter tusuna basana kadar bekler. */

@@ -122,6 +122,28 @@ public final class UcretHesaplayici {
     }
 
     /**
+     * Sisteme yeni bir indirim kuponu ve gecerlilik suresi tanimlar.
+     *
+     * @param kuponKodu           yeni kupon kodu (orn. BAHAR20)
+     * @param indirimOrani        0.0 ile 1.0 arasinda indirim orani
+     * @param gecerlilikGunSayisi bugunden itibaren gecerli olacagi gun sayisi
+     */
+    public static synchronized void kuponTanimla(String kuponKodu, double indirimOrani, long gecerlilikGunSayisi) {
+        if (kuponKodu == null || kuponKodu.trim().isEmpty()) {
+            throw new IllegalArgumentException("Kupon kodu bos olamaz!");
+        }
+        if (indirimOrani <= 0.0 || indirimOrani > 1.0) {
+            throw new IllegalArgumentException("Indirim yuzdesi 1 ile 100 arasinda olmalidir!");
+        }
+        if (gecerlilikGunSayisi < 0) {
+            throw new IllegalArgumentException("Gecerlilik gun sayisi negatif olamaz!");
+        }
+        String kod = kuponKodu.trim().toUpperCase();
+        KUPON_ORANLARI.put(kod, indirimOrani);
+        KUPON_BITIS_TARIHLERI.put(kod, TarihYardimcisi.tarihHesapla(LocalDate.now(), gecerlilikGunSayisi));
+    }
+
+    /**
      * Soket tipine gore ('A' = AC, 'D' = DC) birim fiyati belirler.
      *
      * @param soketTipi soket tipi karakteri
