@@ -22,8 +22,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Sarj istasyonundaki tum araclari, kullanicilari, soket matrisini, ortak guc havuzunu
- * ve kalici dosya senkronizasyonunu tek merkezden yoneten Singleton servis sinifidir.
+ * Istasyondaki araclari, kullanicilari, soket durumunu, guc havuzunu ve
+ * dosya kayitlarini yoneten servis sinifi.
  *
  * @author Yiğit Efe KURAN
  */
@@ -44,7 +44,7 @@ public class IstasyonYoneticisi {
     private int sonKullaniciNo;
 
     /**
-     * Singleton yapici metodu: soket matrisini kurar ve acilista dosyalardan kayitlari yukler.
+     * Soketleri hazirlar ve baslangicta kayitli dosyalari yukler.
      */
     private IstasyonYoneticisi() {
         this.istasyonAdi = "EVS Sarj Istasyonu";
@@ -88,9 +88,9 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * Singleton IstasyonYoneticisi ornegine thread-safe erisim saglar.
+     * IstasyonYoneticisi'nin tekil ornegini dondurur.
      *
-     * @return tekil IstasyonYoneticisi ornegi
+     * @return IstasyonYoneticisi ornegi
      */
     public static synchronized IstasyonYoneticisi getInstance() {
         if (instance == null) {
@@ -100,7 +100,7 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * Tamamlanan bir sarj oturumunun fatura ve ozet bilgilerini temsil eden ic sinif (inner class).
+     * Tamamlanan bir sarj oturumunun fatura ve ozet bilgilerini tutar.
      */
     public class SarjOturumu {
         private final String faturaNo;
@@ -226,7 +226,7 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * Mevcut plaka kaydini yeni arac nesnesiyle gunceller (Map.replace ve List.set kullanimi).
+     * Mevcut plaka kaydini yeni arac nesnesiyle gunceller.
      *
      * @param plaka    guncellenecek aracin plakasi
      * @param yeniArac guncel arac nesnesi
@@ -349,8 +349,7 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * 1 boyutlu blokAdlari ve 2 boyutlu slotMatrisi dizilerini dolasarak
-     * canli soket haritasini konsola yazdirir.
+     * Istasyonun anlik guc kullanimini ve soket doluluk haritasini konsola yazdirir.
      */
     public void soketHaritasiniGoster() {
         System.out.println("\n=== " + istasyonAdi + " - Soket Haritasi ===");
@@ -422,8 +421,7 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * Opsiyonel indirim kuponu uygulayarak soketteki sarji sonlandirir, polimorfik odemeyi alir,
-     * soketi bosaltir ve gecmis/dosya kayitlarini gunceller.
+     * Soketteki sarji sonlandirir, varsa kupon indirimiyle odemeyi alir ve kayitlari gunceller.
      *
      * @param noktaId     dolu soket ID
      * @param kullaniciId odeme yapacak kullanici ID
@@ -520,8 +518,7 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * Ic ice koleksiyon (Map<String, List<String>>) uzerinde entrySet() ile dolasarak
-     * plaka bazli sarj gecmisini ekrana yazdirir.
+     * Plaka bazli sarj gecmisini konsola yazdirir.
      */
     public void gecmisiGoster() {
         if (sarjGecmisi.isEmpty()) {
@@ -548,7 +545,7 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * Ortak trafo kapasitesinden thread-safe olarak guc ayirir (paket ici erisim: sadece service paketi).
+     * Ortak trafo kapasitesinden guc ayirir.
      *
      * @param istenenKw ayrilmak istenen guc (kW)
      * @return yeterli kapasite varsa true, aksi halde false
@@ -562,7 +559,7 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * Kullanilan gucu ortak trafo havuzuna iade eder (paket ici erisim).
+     * Kullanilan gucu ortak trafo havuzuna iade eder.
      *
      * @param kw iade edilecek guc (kW)
      */
@@ -573,7 +570,7 @@ public class IstasyonYoneticisi {
     }
 
     /**
-     * 2 boyutlu slot matrisindeki ilgili soketin doluluk durumunu gunceller (paket ici erisim).
+     * Ilgili soketin doluluk durumunu gunceller.
      *
      * @param noktaId soket kodu (orn. A-1)
      * @param doluMu  yeni doluluk durumu

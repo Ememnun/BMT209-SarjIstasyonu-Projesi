@@ -4,8 +4,8 @@ import util.DosyaIslemleri;
 import util.TarihYardimcisi;
 
 /**
- * Arka planda istasyonun anlik guc kullanimini belirli araliklarla izleyen ve
- * sonlanirken guncel verileri diske kaydeden Thread alt sinifidir.
+ * Istasyonun anlik guc kullanimini belirli araliklarla izleyen ve
+ * kapanista verileri kaydeden arka plan thread'i.
  *
  * @author Yiğit Efe KURAN
  */

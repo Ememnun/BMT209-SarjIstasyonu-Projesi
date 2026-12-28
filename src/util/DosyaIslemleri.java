@@ -20,9 +20,8 @@ import java.util.List;
 import java.util.Scanner;
 
 /**
- * Arac, kullanici, fatura sayaci ve seviyeli sistem loglarinin platform bagimsiz
- * goreli dosya yollarina (data/) kalici olarak yazilmasi ve program acilisinda
- * okunmasi islemlerini yuruten yardimci (utility) siniftir.
+ * Arac, kullanici, fatura sayaci ve islem loglarinin data/ klasorune
+ * kaydedilip okunmasini saglayan yardimci sinif.
  *
  * @author Yiğit Efe KURAN
  */
@@ -34,11 +33,10 @@ public final class DosyaIslemleri {
     private static final String LOG_DOSYA_YOLU = VERI_KLASORU + File.separator + "islem_loglari.txt";
     private static final String SAYAC_DOSYA_YOLU = VERI_KLASORU + File.separator + "fatura_sayaci.txt";
 
-    /** Utility sinifindan nesne uretilmesini engellemek icin private yapici. */
     private DosyaIslemleri() {
     }
 
-    /** Veri klasoru mevcut degilse olusturur (paket ici yardimci metot). */
+    /** Veri klasoru yoksa olusturur. */
     static void klasorHazirla() {
         File veriKlasoru = new File(VERI_KLASORU);
         if (!veriKlasoru.exists()) {
@@ -47,11 +45,10 @@ public final class DosyaIslemleri {
     }
 
     /**
-     * Arac listesini alt sinif turlerini (OTOMOBIL/TICARI) koruyarak
-     * BufferedWriter + FileWriter ve try-with-resources ile dosyaya yazar.
+     * Arac listesini arac turlerini koruyarak dosyaya yazar.
      *
-     * @param aracListesi kaydedilecek araclar listesi
-     * @throws IOException dosya yazma hatasi olustugunda
+     * @param aracListesi kaydedilecek araclar
+     * @throws IOException dosya yazilamazsa
      */
     public static void araclariYaz(List<Arac> aracListesi) throws IOException {
         klasorHazirla();
@@ -73,10 +70,9 @@ public final class DosyaIslemleri {
     }
 
     /**
-     * Arac verilerini BufferedReader + FileReader ve try-with-resources ile okur.
-     * Bozuk satirlar coklu catch ile atlanir.
+     * Kayitli araclari dosyadan okur, hatali satirlari atlar.
      *
-     * @return dosyadan yuklenen araclar listesi
+     * @return dosyadan yuklenen arac listesi
      */
     public static List<Arac> araclariOku() {
         List<Arac> liste = new ArrayList<>();
@@ -120,10 +116,10 @@ public final class DosyaIslemleri {
     }
 
     /**
-     * Kullanici listesini alt sinif turlerini (BIREYSEL/KURUMSAL/GENEL) koruyarak dosyaya yazar.
+     * Kullanici listesini uyelik turleriyle birlikte dosyaya yazar.
      *
-     * @param kullanicilar kaydedilecek kullanicilar listesi
-     * @throws IOException dosya yazma hatasi olustugunda
+     * @param kullanicilar kaydedilecek kullanicilar
+     * @throws IOException dosya yazilamazsa
      */
     public static void kullanicilariYaz(List<Kullanici> kullanicilar) throws IOException {
         klasorHazirla();
@@ -149,10 +145,9 @@ public final class DosyaIslemleri {
     }
 
     /**
-     * Kullanici kayitlarini Scanner(File) ve hasNextLine() kontrolleriyle
-     * (NoSuchElementException onlemiyle) okuyup finally blogunda kaynagi kapatir.
+     * Kayitli kullanicilari dosyadan okur, hatali satirlari atlar.
      *
-     * @return dosyadan yuklenen kullanicilar listesi
+     * @return dosyadan yuklenen kullanici listesi
      */
     public static List<Kullanici> kullanicilariOku() {
         List<Kullanici> liste = new ArrayList<>();
@@ -215,10 +210,10 @@ public final class DosyaIslemleri {
     }
 
     /**
-     * Belirtilen seviyeyle (BILGI, UYARI, HATA) zaman damgali log satiri ekler (append modu).
+     * Belirtilen seviyede (BILGI, UYARI, HATA) zaman damgali log satiri ekler.
      *
-     * @param seviye log seviyesi etiketi
-     * @param mesaj  loglanacak mesaj
+     * @param seviye log seviyesi
+     * @param mesaj  log mesaji
      */
     public static void logEkle(String seviye, String mesaj) {
         klasorHazirla();
@@ -232,9 +227,9 @@ public final class DosyaIslemleri {
     }
 
     /**
-     * Guncel fatura sayacini dosyaya kalici olarak kaydeder.
+     * Guncel fatura sayacini dosyaya kaydeder.
      *
-     * @throws IOException dosya yazma hatasi olustugunda
+     * @throws IOException dosya yazilamazsa
      */
     public static void faturaSayaciniKaydet() throws IOException {
         klasorHazirla();
@@ -244,7 +239,7 @@ public final class DosyaIslemleri {
     }
 
     /**
-     * Program acilisinda son fatura sayacini dosyadan okuyup UcretHesaplayici'ya aktarir.
+     * Dosyadaki son fatura sayacini okuyup yukler.
      */
     public static void faturaSayaciniYukle() {
         File dosya = new File(SAYAC_DOSYA_YOLU);

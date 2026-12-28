@@ -7,9 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Elektrikli arac sarj ucretlendirmesi, gece indirimi, kupon/kampanya dogrulamasi,
- * KDV, sadakat puani ve fatura numarasi uretimi islemlerini yoneten yardimci (utility) siniftir.
- * Kalitimi engellemek icin {@code final}, nesne uretimini engellemek icin {@code private} yapicilidir.
+ * Sarj ucreti, gece indirimi, kupon dogrulama, KDV, sadakat puani
+ * ve fatura numarasi hesaplamalarini yapan yardimci sinif.
  *
  * @author Yiğit Efe KURAN
  */
@@ -57,7 +56,6 @@ public final class UcretHesaplayici {
         KUPON_BITIS_TARIHLERI.put("ESKI50", TarihYardimcisi.tarihHesapla(LocalDate.now(), -3));
     }
 
-    /** Utility sinifindan nesne uretilmesini engellemek icin private yapici. */
     private UcretHesaplayici() {
     }
 
@@ -71,10 +69,9 @@ public final class UcretHesaplayici {
     }
 
     /**
-     * Program acilisinda dosyadan okunan son fatura numarasini sayaca aktarir.
-     * Dis paketlerden keyfi sifirlamayi onlemek icin paket ici (default) erisimlidir.
+     * Dosyadan okunan son fatura numarasini sayaca aktarir.
      *
-     * @param yeniNo dosyadan yuklenen son fatura sira numarasi
+     * @param yeniNo son fatura sira numarasi
      */
     static void sonFaturaGuncelle(long yeniNo) {
         if (yeniNo >= 0) {
@@ -174,9 +171,9 @@ public final class UcretHesaplayici {
     }
 
     /**
-     * Indirim sonrasi net tutara KDV ekler (float KDV_ORANI double'a implicit donusur).
+     * Net tutara KDV ekler.
      *
-     * @param netTutar KDV oncesi net tutar
+     * @param netTutar KDV oncesi tutar
      * @return KDV dahil tutar
      */
     public static double kdvEkle(double netTutar) {
@@ -187,17 +184,17 @@ public final class UcretHesaplayici {
     }
 
     /**
-     * Tutari iki ondalik basamaga yuvarlar (paket ici yardimci metot).
+     * Tutari iki ondalik basamaga yuvarlar.
      *
      * @param tutar yuvarlanacak tutar
-     * @return iki ondalik basamaga yuvarlanmis tutar
+     * @return yuvarlanmis tutar
      */
     static double ikiBasamagaYuvarla(double tutar) {
         return Math.round(tutar * 100.0) / 100.0;
     }
 
     /**
-     * Overload 1: Anlik saate gore gece tarifesini otomatik kontrol ederek tutar hesaplar.
+     * Anlik saate gore gece tarifesini kontrol ederek KDV dahil sarj tutarini hesaplar.
      *
      * @param harcananKwh tuketilen enerji (kWh)
      * @param soketTipi   soket tipi ('A' veya 'D')
@@ -209,7 +206,7 @@ public final class UcretHesaplayici {
     }
 
     /**
-     * Overload 2: Ozel birim fiyatla (ucretsiz kuponda 0.0 dahil) KDV dahil tutar hesaplar.
+     * Verilen ozel birim fiyatla KDV dahil tutari hesaplar.
      *
      * @param harcananKwh tuketilen enerji (kWh)
      * @param birimFiyat  kWh birim fiyati (TL)
@@ -224,7 +221,7 @@ public final class UcretHesaplayici {
     }
 
     /**
-     * Overload 3: Soket tipi ve gece indirimi durumuna gore (once indirim, sonra KDV) tutar hesaplar.
+     * Soket tipi ve gece indirimi secimine gore KDV dahil tutari hesaplar.
      *
      * @param harcananKwh    tuketilen enerji (kWh)
      * @param soketTipi      soket tipi ('A' veya 'D')
@@ -243,9 +240,9 @@ public final class UcretHesaplayici {
     }
 
     /**
-     * Es zamanli erisimlere karsi guvenli bicimde standart formatli fatura numarasi uretir.
+     * Sirali ve benzersiz fatura numarasi uretir (orn. EVS-2026-0001).
      *
-     * @return benzersiz fatura numarasi (orn. EVS-2026-0001)
+     * @return yeni fatura numarasi
      */
     public static synchronized String yeniFaturaNoUret() {
         sonFaturaNo++;

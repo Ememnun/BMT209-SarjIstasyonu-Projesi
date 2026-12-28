@@ -4,8 +4,8 @@ import model.Arac;
 import util.DosyaIslemleri;
 
 /**
- * Bir elektrikli aracin arka planda ortak trafo kapasitesini (300 kW)
- * synchronized kontrolle paylasarak adim adim sarj olmasini simule eden Runnable sinifidir.
+ * Bir elektrikli aracin ortak trafo kapasitesini paylasarak adim adim
+ * sarj olmasini simule eden gorev sinifi.
  *
  * @author Yiğit Efe KURAN
  */
@@ -32,8 +32,7 @@ public class SarjSimulasyonu implements Runnable {
     }
 
     /**
-     * Ortak guc havuzundan synchronized olarak guc alir, Thread.sleep ile sarj adimlarini
-     * yurutur ve islem sonunda finally bloguyla gucu mutlaka serbest birakir.
+     * Trafo havuzundan guc ayirir, sarj adimlarini calistirir ve islem bitince gucu iade eder.
      */
     @Override
     public void run() {
