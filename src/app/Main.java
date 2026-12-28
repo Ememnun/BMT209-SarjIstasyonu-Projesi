@@ -3,9 +3,11 @@ package app;
 import exception.BakiyeYetersizException;
 import exception.SoketUygunDegilException;
 import model.Arac;
+import model.BireyselKullanici;
 import model.ElektrikliOtomobil;
 import model.ElektrikliTicariArac;
 import model.Kullanici;
+import model.KurumsalFiloKullanici;
 import model.SarjNoktasi;
 import service.IstasyonIzleyiciThread;
 import service.IstasyonYoneticisi;
@@ -25,9 +27,16 @@ import java.util.Comparator;
 import java.util.InputMismatchException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Scanner;
 import java.util.stream.Collectors;
 
+/**
+ * Akilli Elektrikli Arac Sarj ve Istasyon Yonetim Sistemi'nin baslangic ve
+ * konsol menulu kullanici arayuzu sinifidir.
+ *
+ * @author Yiğit Efe KURAN
+ */
 public class Main {
 
     private static final String RESET = "\u001B[0m";
@@ -37,6 +46,12 @@ public class Main {
     private static final String KIRMIZI = "\u001B[31m";
     private static final String CYAN = "\u001B[36m";
 
+    /**
+     * Uygulama giris noktasi: --gui argumani verilirse grafik arayuzu,
+     * aksi halde konsol menusunu baslatir.
+     *
+     * @param args komut satiri argumanlari (--gui veya --console)
+     */
     public static void main(String[] args) {
         boolean guiModu = false;
         if (args != null) {
@@ -56,6 +71,9 @@ public class Main {
         konsolMenusuBaslat();
     }
 
+    /**
+     * 10 secenekli (0-9) ana konsol menu dongusunu baslatir ve yonetir.
+     */
     public static void konsolMenusuBaslat() {
         IstasyonYoneticisi yonetici = IstasyonYoneticisi.getInstance();
         Scanner scanner = new Scanner(System.in);
@@ -106,27 +124,33 @@ public class Main {
                     default:
                         System.out.println(SARI + "Gecersiz secim! Lutfen 0 ile 9 arasinda bir sayi girin." + RESET);
                 }
+
+                if (secim != 0) {
+                    devamIcinBekle(scanner);
+                }
             } while (secim != 0);
         } finally {
             scanner.close();
         }
     }
 
+    /** Ana menu seceneklerini renkli olarak konsola yazdirir. */
     public static void menuYazdir() {
         System.out.println(MAVI + "\n---------------- ANA MENU ----------------" + RESET);
-        System.out.println("1. Yeni Arac Kaydet (Otomobil / Ticari)");
-        System.out.println("2. Kullanici Kaydet veya Bakiye Yukle");
-        System.out.println("3. Araclari Listele, Sirala & Filo Analizi");
-        System.out.println("4. Kullanicilari Listele & Sirala");
-        System.out.println("5. Istasyon Soket Haritasi & Durum Raporu");
-        System.out.println("6. Sarj & Soket Yonetimi (Bagla / Bitir & Ode)");
-        System.out.println("7. Es Zamanli Sarj Simulasyonu Baslat");
-        System.out.println("8. Plaka Ara / Guncelle / Sil & Sarj Gecmisi");
-        System.out.println("9. Tarife, Gece Indirimi & Kampanya Kontrolu");
+        System.out.println("1. Arac Kaydi (Otomobil / Ticari)");
+        System.out.println("2. Kullanici Islemleri (Ekle / Bakiye Yukle / Sil)");
+        System.out.println("3. Arac Listesi & Filo Analizi (Sirala / Acil Sarj)");
+        System.out.println("4. Kullanici Listesi (Bakiyeye / Ada Gore Sirala)");
+        System.out.println("5. Istasyon Durumu & Soket Haritasi (Canli Doluluk)");
+        System.out.println("6. Sarj & Soket Yonetimi (Bagla / Bitir & Kuponlu Ode)");
+        System.out.println("7. Es Zamanli Sarj Simulasyonu (Coklu Arac Testi)");
+        System.out.println("8. Plaka & Gecmis Yonetimi (Ara / Guncelle / Sil / Gecmis)");
+        System.out.println("9. Tarife & Kampanya Hesaplayici (Gece Indirimi / Kuponlar)");
         System.out.println(KIRMIZI + "0. Kaydet ve Cikis" + RESET);
         System.out.println(MAVI + "------------------------------------------" + RESET);
     }
 
+    /** Yeni elektrikli otomobil veya ticari arac kayit akisini yonetir. */
     private static void aracKaydetMenusu(Scanner scanner, IstasyonYoneticisi yonetici) {
         System.out.println("\n--- Yeni Arac Kaydi ---");
         int tur = tamSayiOku(scanner, "Arac Turu (1: Otomobil, 2: Ticari Arac, 0: Iptal): ");
@@ -179,23 +203,53 @@ public class Main {
         }
     }
 
+    /** Bireysel veya kurumsal kullanici kaydi, bakiye yukleme ve silme akisini yonetir. */
     private static void kullaniciIslemleriMenusu(Scanner scanner, IstasyonYoneticisi yonetici) {
         System.out.println("\n--- Kullanici Islemleri ---");
-        int alt = tamSayiOku(scanner, "1: Yeni Kullanici Ekle | 2: Bakiye Yukle | 0: Ana Menuye Don -> ");
+        int alt = tamSayiOku(scanner, "1: Yeni Kullanici Ekle | 2: Bakiye Yukle | 3: Kullanici Sil | 0: Ana Menuye Don -> ");
         if (alt == 0) {
             return;
         }
         try {
             if (alt == 1) {
+                int tip = tamSayiOku(scanner, "Kullanici Turu (1: Bireysel, 2: Kurumsal Filo, 0: Iptal): ");
+                if (tip == 0) {
+                    return;
+                }
+                if (tip != 1 && tip != 2) {
+                    System.out.println(SARI + "Gecersiz kullanici turu." + RESET);
+                    return;
+                }
                 System.out.print("Ad Soyad (Iptal icin 0): ");
                 String adSoyad = scanner.nextLine().trim();
                 if (adSoyad.equals("0")) {
                     System.out.println(SARI + "Islem iptal edildi." + RESET);
                     return;
                 }
+                System.out.print("Telefon No (orn. 05551112233): ");
+                String tel = scanner.nextLine().trim();
                 double bakiye = ondalikliSayiOku(scanner, "Baslangic Bakiyesi (TL): ");
                 String yeniId = yonetici.yeniKullaniciIdUret();
-                Kullanici k = new Kullanici(yeniId, adSoyad, bakiye);
+
+                Kullanici k;
+                if (tip == 1) {
+                    System.out.print("TC Kimlik No (11 hane): ");
+                    String tc = scanner.nextLine().trim();
+                    BireyselKullanici bk = new BireyselKullanici(yeniId, adSoyad, bakiye, tel, tc);
+                    System.out.print("Bireysel abonelik aktif edilsin mi? (%10 indirim) (E/H): ");
+                    String ab = scanner.nextLine().trim();
+                    bk.setAbonelikAktifMi(!ab.isEmpty() && Character.toUpperCase(ab.charAt(0)) == 'E');
+                    k = bk;
+                } else {
+                    System.out.print("Sirket Adi: ");
+                    String sirket = scanner.nextLine().trim();
+                    System.out.print("Vergi No: ");
+                    String vergiNo = scanner.nextLine().trim();
+                    int filoSayisi = tamSayiOku(scanner, "Filo Arac Sayisi: ");
+                    double oran = ondalikliSayiOku(scanner, "Kurumsal Indirim Orani (0.0 - 0.50, orn. 0.15): ");
+                    k = new KurumsalFiloKullanici(yeniId, adSoyad, bakiye, tel, sirket, vergiNo, filoSayisi, oran);
+                }
+
                 yonetici.kullaniciKaydet(k);
                 System.out.println(YESIL + "Kullanici eklendi! Kullanici ID'niz: " + yeniId + " | " + k + RESET);
             } else if (alt == 2) {
@@ -225,6 +279,29 @@ public class Main {
                 yonetici.verileriKaydet();
                 DosyaIslemleri.logEkle("BILGI", "Bakiye yuklendi (" + k.getKullaniciId() + "): +" + tutar + " TL");
                 System.out.println(YESIL + "Guncel bakiye: " + k.getBakiye() + " TL" + RESET);
+            } else if (alt == 3) {
+                List<Kullanici> liste = yonetici.getKullaniciDeposu().tumunuGetir();
+                if (liste.isEmpty()) {
+                    System.out.println(SARI + "Sistemde kayitli kullanici yok." + RESET);
+                    return;
+                }
+                System.out.println("\nKayitli Kullanicilar:");
+                for (int i = 0; i < liste.size(); i++) {
+                    System.out.println((i + 1) + ". " + liste.get(i));
+                }
+                int sec = tamSayiOku(scanner, "Silinecek kullanici numarasi (0: Iptal): ");
+                if (sec == 0) {
+                    return;
+                }
+                if (sec < 1 || sec > liste.size()) {
+                    System.out.println(SARI + "Gecersiz kullanici numarasi." + RESET);
+                    return;
+                }
+                Kullanici silinecek = liste.get(sec - 1);
+                if (yonetici.kullaniciSil(silinecek.getKullaniciId())) {
+                    System.out.println(YESIL + "Kullanici silindi: " + silinecek.getAdSoyad()
+                            + " (ID: " + silinecek.getKullaniciId() + ")" + RESET);
+                }
             } else {
                 System.out.println(SARI + "Gecersiz alt secim." + RESET);
             }
@@ -234,6 +311,7 @@ public class Main {
         }
     }
 
+    /** Araclari farkli Comparator olcutleriyle artan/azalan siralar ve Stream API analizi yapar. */
     private static void aracListeleVeSiralaMenusu(Scanner scanner, IstasyonYoneticisi yonetici) {
         List<Arac> araclar = yonetici.getAracDeposu().tumunuGetir();
         if (araclar.isEmpty()) {
@@ -292,6 +370,7 @@ public class Main {
         }
     }
 
+    /** Kullanicilari Comparable veya Comparator ile siralar, wildcard metotlariyla raporlar. */
     private static void kullaniciListeleVeSiralaMenusu(Scanner scanner, IstasyonYoneticisi yonetici) {
         List<Kullanici> liste = yonetici.getKullaniciDeposu().tumunuGetir();
         if (liste.isEmpty()) {
@@ -326,11 +405,17 @@ public class Main {
             Comparator<Kullanici> cmp = new KullaniciAdComparator();
             yonetici.getKullaniciDeposu().karsilastiriciIleSirala(yon == 2 ? cmp.reversed() : cmp);
         }
+
+        VeriDeposu.listeYazdir(liste);
+        List<Double> bakiyeler = new ArrayList<>();
         for (Kullanici k : liste) {
-            System.out.println(k);
+            bakiyeler.add(k.getBakiye());
         }
+        System.out.printf(CYAN + "Tum Kullanicilarin Toplam Bakiyesi: %.2f TL%n" + RESET,
+                VeriDeposu.toplamHesapla(bakiyeler));
     }
 
+    /** Iki asamali sokete arac baglama ve kupon destekli odeme/bitirme akisini yonetir. */
     private static void tekilSarjMenusu(Scanner scanner, IstasyonYoneticisi yonetici) {
         System.out.println("\n--- Sarj & Soket Yonetimi ---");
         int alt = tamSayiOku(scanner, "1: Araci Sokete Bagla | 2: Sarji Bitir & Ode | 0: Ana Menuye Don -> ");
@@ -449,14 +534,18 @@ public class Main {
                 return;
             }
 
+            System.out.print("Indirim kuponunuz var mi? (Kupon kodu girin veya bos birakip Enter): ");
+            String kuponKodu = scanner.nextLine().trim();
+
             try {
-                String sonuc = yonetici.sarjiBitirVeOde(secilenSoket.getNoktaId(), secilenKul.getKullaniciId(), kwh);
+                String sonuc = yonetici.sarjiBitirVeOde(
+                        secilenSoket.getNoktaId(), secilenKul.getKullaniciId(), kwh, kuponKodu);
                 System.out.println(YESIL + "Sarj Tamamlandi -> " + sonuc + RESET);
             } catch (BakiyeYetersizException e) {
                 System.out.println(KIRMIZI + "Odeme Basarisiz: " + e.getMessage()
                         + " (Eksik: " + e.getEksikTutar() + " TL)" + RESET);
             } catch (SoketUygunDegilException | IllegalArgumentException e) {
-                System.out.println(KIRMIZI + "Istasyon Hatasi: " + e.getMessage() + RESET);
+                System.out.println(KIRMIZI + "Islem Hatasi: " + e.getMessage() + RESET);
             } catch (Exception e) {
                 System.out.println(KIRMIZI + "Genel Hata: " + e.getMessage() + RESET);
             }
@@ -465,6 +554,7 @@ public class Main {
         }
     }
 
+    /** 3 arac thread'i ve 1 izleyici thread'i es zamanli calistirip join() ile bekler. */
     private static void esZamanliSimulasyonMenusu(IstasyonYoneticisi yonetici) {
         System.out.println(CYAN + "\n=== Es Zamanli Sarj Simulasyonu (3x120 kW / 300 kW Istasyon Kapasitesi) ===" + RESET);
         List<Arac> hedefler = new ArrayList<>(yonetici.getAracDeposu().tumunuGetir());
@@ -503,6 +593,7 @@ public class Main {
         System.out.println(YESIL + "Es zamanli sarj simulasyonu basariyla tamamlandi." + RESET);
     }
 
+    /** Plaka arama/analiz, arac guncelleme, silme ve sarj gecmisi alt menusunu yonetir. */
     private static void plakaYonetimiVeGecmisMenusu(Scanner scanner, IstasyonYoneticisi yonetici) {
         System.out.println("\n1: Plaka Ara & Il Kodu Analizi | 2: Arac Guncelle | 3: Arac Sil | 4: Sarj Gecmisi | 0: Iptal");
         int alt = tamSayiOku(scanner, "Alt Secim: ");
@@ -570,18 +661,25 @@ public class Main {
         }
     }
 
+    /** Gece tarifesi, aktif/suresi dolmus kuponlar ve ornek ucret hesaplamalarini gosterir. */
     private static void tarifeVeKampanyaMenusu(Scanner scanner) {
         System.out.println("\n--- Tarife & Kampanya Hesaplayici ---");
         boolean geceMi = TarihYardimcisi.geceTarifesiMi(LocalDateTime.now());
-        LocalDate kampanyaBitis = TarihYardimcisi.tarihHesapla(LocalDate.now(), 7);
-        boolean kampanyaAktif = TarihYardimcisi.kampanyaGecerliMi(kampanyaBitis);
 
         System.out.println("Anlik Zaman: " + TarihYardimcisi.simdikiZaman());
         System.out.println("Gece Indirimi (22:00-06:00): " + (geceMi ? YESIL + "AKTIF (%15)" : SARI + "PASIF") + RESET);
-        System.out.println("Haftalik Kupon Kampanyasi (" + kampanyaBitis + " tarihine kadar): "
-                + (kampanyaAktif ? YESIL + "GECERLI" : KIRMIZI + "SONA ERDI") + RESET);
 
-        double kwh = ondalikliSayiOku(scanner, "Tahmini enerji (kWh, 0: Ana Menuye Don): ");
+        System.out.println("\nTanimli Kupon / Kampanya Kodlari:");
+        Map<String, LocalDate> bitisler = UcretHesaplayici.getKuponBitisTarihleri();
+        for (Map.Entry<String, Double> giris : UcretHesaplayici.getKuponOranlari().entrySet()) {
+            LocalDate bitis = bitisler.get(giris.getKey());
+            boolean gecerli = TarihYardimcisi.kampanyaGecerliMi(bitis);
+            System.out.println("  - " + giris.getKey() + " : %" + (int) (giris.getValue() * 100)
+                    + " indirim | Son Tarih: " + bitis + " -> "
+                    + (gecerli ? YESIL + "GECERLI" : KIRMIZI + "SURESI DOLDU") + RESET);
+        }
+
+        double kwh = ondalikliSayiOku(scanner, "\nTahmini enerji (kWh, 0: Ana Menuye Don): ");
         if (kwh == 0) {
             return;
         }
@@ -591,6 +689,13 @@ public class Main {
         System.out.println("Ucretsiz Kupon (0): " + UcretHesaplayici.tutarHesapla(kwh, 0.0) + " TL");
     }
 
+    /** Kullanici ekran ciktisini okuyabilsin diye Enter tusuna basana kadar bekler. */
+    private static void devamIcinBekle(Scanner scanner) {
+        System.out.print(CYAN + "\nAna menuye donmek icin Enter'a basin..." + RESET);
+        scanner.nextLine();
+    }
+
+    /** Hatali girislerde cokmeden kullanicidan gecerli tam sayi okur. */
     private static int tamSayiOku(Scanner scanner, String mesaj) {
         while (true) {
             System.out.print(mesaj);
@@ -602,6 +707,7 @@ public class Main {
         }
     }
 
+    /** Hatali veya bos girislerde cokmeden kullanicidan gecerli ondalikli sayi okur. */
     private static double ondalikliSayiOku(Scanner scanner, String mesaj) {
         while (true) {
             System.out.print(mesaj);

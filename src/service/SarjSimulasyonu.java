@@ -3,6 +3,12 @@ package service;
 import model.Arac;
 import util.DosyaIslemleri;
 
+/**
+ * Bir elektrikli aracin arka planda ortak trafo kapasitesini (300 kW)
+ * synchronized kontrolle paylasarak adim adim sarj olmasini simule eden Runnable sinifidir.
+ *
+ * @author Yiğit Efe KURAN
+ */
 public class SarjSimulasyonu implements Runnable {
 
     private final Arac arac;
@@ -10,6 +16,14 @@ public class SarjSimulasyonu implements Runnable {
     private final int cekilenGucKw;
     private final int adimSayisi;
 
+    /**
+     * Yeni bir sarj simulasyon gorevi olusturur.
+     *
+     * @param arac         sarj edilecek arac
+     * @param noktaId      kullanilacak soket ID
+     * @param cekilenGucKw aracin cekecegi guc miktari (kW)
+     * @param adimSayisi   simulasyon adim sayisi
+     */
     public SarjSimulasyonu(Arac arac, String noktaId, int cekilenGucKw, int adimSayisi) {
         this.arac = arac;
         this.noktaId = noktaId;
@@ -17,6 +31,10 @@ public class SarjSimulasyonu implements Runnable {
         this.adimSayisi = adimSayisi;
     }
 
+    /**
+     * Ortak guc havuzundan synchronized olarak guc alir, Thread.sleep ile sarj adimlarini
+     * yurutur ve islem sonunda finally bloguyla gucu mutlaka serbest birakir.
+     */
     @Override
     public void run() {
         IstasyonYoneticisi yonetici = IstasyonYoneticisi.getInstance();
@@ -24,7 +42,6 @@ public class SarjSimulasyonu implements Runnable {
         int deneme = 0;
 
         try {
-
             while (!yonetici.gucAyir(cekilenGucKw)) {
                 deneme++;
                 if (deneme > 15) {
