@@ -540,7 +540,21 @@ public class Main {
             }
 
             System.out.print("Indirim kuponunuz var mi? (Kupon kodu girin veya bos birakip Enter): ");
-            String kuponKodu = scanner.nextLine().trim();
+            String kuponKodu;
+            while (true) {
+                System.out.print("Indirim kuponunuz var mi? (Kod girin | Kuponsuz icin Enter | Iptal icin 0): ");
+                kuponKodu = scanner.nextLine().trim();
+                if (kuponKodu.equals("0")) {
+                    System.out.println(SARI + "Odeme iptal edildi." + RESET);
+                    return;
+                }
+                try {
+                    UcretHesaplayici.kuponIndirimOraniGetir(kuponKodu);
+                    break;
+                } catch (IllegalArgumentException e) {
+                    System.out.println(KIRMIZI + "Kupon Hatasi: " + e.getMessage() + " Tekrar deneyin." + RESET);
+                }
+            }
 
             try {
                 String sonuc = yonetici.sarjiBitirVeOde(

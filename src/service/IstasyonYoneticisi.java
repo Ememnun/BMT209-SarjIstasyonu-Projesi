@@ -467,6 +467,7 @@ public class IstasyonYoneticisi {
         double oncekiBakiye = kullanici.getBakiye();
         try {
             kullanici.odemeYap(tutar);
+            kullanici.setBakiye(Math.round(kullanici.getBakiye()*100.0/100.0));
         } catch (BakiyeYetersizException e) {
             DosyaIslemleri.logEkle("HATA", "Yetersiz bakiye (" + kullaniciId + "): " + e.getMessage());
             throw e;
